@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { message } from '@tauri-apps/plugin-dialog';
 import type { DocumentSession } from '../documents';
-import { getDisplayName, getFileName, getFileStem, isValidFileStem, replaceFileStem } from '../utils/path';
+import { getFileName, getFileStem, isValidFileStem, replaceFileStem } from '../utils/path';
 
 export function useFileActions(files: DocumentSession, closeWindow?: () => Promise<void>) {
   const [renamingId, setRenamingId] = useState<number | null>(null);
@@ -21,8 +21,10 @@ export function useFileActions(files: DocumentSession, closeWindow?: () => Promi
 
   async function confirmClose(id: number) {
     if (!files.hasUnsavedChanges(id)) return true;
+    const tab = files.getSnapshot().documents.find(doc => doc.id === id);
+    if (!tab) return true;
     files.activate(id);
-    const name = getDisplayName(files.getDocument(id)?.path ?? null);
+    const name = tab.label;
     if (!closeWindow) return window.confirm(`Discard unsaved changes to ${name}?`);
 
     const choice = await message(`Do you want to save the changes you made to ${name}?`, {

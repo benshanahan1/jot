@@ -15,12 +15,6 @@ vi.mock('./components/Editor', () => ({
     active ? <div data-testid="editor" data-scale={String(textScale)} /> : null,
 }));
 
-vi.mock('./components/TabBar', () => ({
-  TabBar: ({ documents }: { documents: { path: string | null }[] }) => (
-    <div data-testid="tabs">{documents.map((doc) => doc.path ?? 'Untitled').join('|')}</div>
-  ),
-}));
-
 vi.mock('./components/Toast', () => ({
   Toast: () => null,
 }));
@@ -110,8 +104,9 @@ describe('App', () => {
     const session = createDocuments();
     fileState = {
       ...session,
-      documents: [{ ...session.getSnapshot().documents[0], path: doc.path }],
+      documents: [{ ...session.getSnapshot().documents[0], path: doc.path, label: 'note.md' }],
       activeId: 1,
+      getSnapshot: () => ({ activeId: fileState.activeId, documents: fileState.documents }),
       getDocument: vi.fn().mockReturnValue(doc),
       getDocuments: vi.fn().mockReturnValue([doc]),
       getActiveId: vi.fn().mockReturnValue(1),
@@ -219,11 +214,46 @@ describe('App', () => {
     });
   });
 
+  it('uses the same numbered draft name in the tab, window title and close warning', async () => {
+    const session = createDocuments();
+    for (let i = 0; i < 3; i++) session.newDocument();
+    session.getSnapshot().documents[3].editor.onChange('draft four');
+    fileState = { ...session, ...session.getSnapshot() };
+    vi.mocked(message).mockResolvedValue('Cancel');
+    await renderApp();
+
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Untitled 4');
+    await sendMenuAction('file.close_tab');
+    expect(message).toHaveBeenCalledWith(
+      'Do you want to save the changes you made to Untitled 4?', expect.anything(),
+    );
+    expect(windowMock.setTitle).toHaveBeenLastCalledWith('Untitled 4 *');
+    expect(session.getDocument(4)?.markdown).toBe('draft four');
+  });
+
+  it('names each dirty draft separately when closing the window', async () => {
+    const session = createDocuments();
+    session.newDocument();
+    for (const tab of session.getSnapshot().documents) tab.editor.onChange('edited');
+    fileState = { ...session, ...session.getSnapshot() };
+    vi.mocked(message).mockResolvedValueOnce("Don't Save").mockResolvedValueOnce('Cancel');
+    await renderApp();
+
+    const preventDefault = vi.fn();
+    await act(() => closeHandler!({ preventDefault }));
+    expect(vi.mocked(message).mock.calls.map(([text]) => text)).toEqual([
+      'Do you want to save the changes you made to Untitled 1?',
+      'Do you want to save the changes you made to Untitled 2?',
+    ]);
+    expect(preventDefault).toHaveBeenCalledOnce();
+  });
+
   describe('with unsaved changes', () => {
     beforeEach(() => {
       vi.mocked(fileState.hasUnsavedChanges).mockReturnValue(true);
       // A second tab, so closing a tab doesn't close the window.
       const other: MarkdownDocument = { id: 2, path: null, markdown: '', savedMarkdown: '', frontMatter: '' };
+      fileState.documents.push({ ...fileState.documents[0], id: other.id, path: null, label: 'Untitled' });
       vi.mocked(fileState.getDocuments).mockReturnValue([fileState.getDocument(1)!, other]);
     });
 
@@ -234,6 +264,9 @@ describe('App', () => {
       await sendMenuAction('file.close_tab');
 
       expect(message).toHaveBeenCalledTimes(1);
+      expect(message).toHaveBeenCalledWith(
+        'Do you want to save the changes you made to note.md?', expect.anything(),
+      );
       expect(fileState.closeDocument).not.toHaveBeenCalled();
     });
 

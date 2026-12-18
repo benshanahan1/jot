@@ -3,16 +3,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { createDocuments } from '../documents';
 import { TabBar } from './TabBar';
 
-function setup() {
+vi.mock('@tauri-apps/plugin-fs', () => ({ exists: async () => false }));
+
+async function setup() {
   const session = createDocuments();
-  session.newDocument();
+  await session.openFiles(['/drafts/talk.md', 'C:\\public\\talk.md']);
   const [first, second] = session.getSnapshot().documents;
+  session.activate(first.id);
+  first.editor.onChange('draft');
   const props = {
-    documents: [
-      { ...first, path: '/drafts/talk.md', dirty: true },
-      { ...second, path: 'C:\\public\\talk.md' },
-    ],
-    activeId: first.id,
+    ...session.getSnapshot(),
     renamingId: null,
     onActivate: vi.fn(),
     onClose: vi.fn(),
@@ -23,12 +23,12 @@ function setup() {
     onRename: vi.fn(),
   };
   const view = render(<TabBar {...props} />);
-  return { props, ...view };
+  return { props, second, ...view };
 }
 
 describe('Tab bar', () => {
-  it('distinguishes matching file names and announces unsaved work', () => {
-    setup();
+  it('distinguishes matching file names and announces unsaved work', async () => {
+    await setup();
     const [first, second] = screen.getAllByRole('tab');
     expect(first.textContent).toContain('drafts');
     expect(first.getAttribute('aria-label')).toContain('unsaved changes');
@@ -37,21 +37,21 @@ describe('Tab bar', () => {
     expect(second.tabIndex).toBe(-1);
   });
 
-  it('wraps keyboard focus and routes rename and close to the focused tab', () => {
-    const { props } = setup();
+  it('wraps keyboard focus and routes rename and close to the focused tab', async () => {
+    const { props, second: target } = await setup();
     const [first, second] = screen.getAllByRole('tab');
     fireEvent.keyDown(first, { key: 'ArrowLeft' });
     expect(document.activeElement).toBe(second);
-    expect(props.onActivate).toHaveBeenCalledWith(2);
+    expect(props.onActivate).toHaveBeenCalledWith(target.id);
     fireEvent.keyDown(second, { key: 'F2' });
-    expect(props.onStartRename).toHaveBeenCalledWith(2);
+    expect(props.onStartRename).toHaveBeenCalledWith(target.id);
     fireEvent.keyDown(second, { key: 'Delete' });
-    expect(props.onClose).toHaveBeenCalledWith(2);
+    expect(props.onClose).toHaveBeenCalledWith(target.id);
   });
 
-  it('cancels rename without submitting and offers the stem for editing', () => {
-    const { props, rerender } = setup();
-    rerender(<TabBar {...props} renamingId={1} />);
+  it('cancels rename without submitting and offers the stem for editing', async () => {
+    const { props, rerender } = await setup();
+    rerender(<TabBar {...props} renamingId={props.activeId} />);
     const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'File name' });
     expect(input.value).toBe('talk');
     fireEvent.change(input, { target: { value: 'other' } });

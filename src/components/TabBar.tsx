@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { FolderOpen, Plus, X } from 'lucide-react';
 import type { Tab } from '../documents';
-import { getDisplayName, getFileStem } from '../utils/path';
+import { getFileStem } from '../utils/path';
 import { withShortcut } from '../utils/shortcuts';
 
 interface TabBarProps {
@@ -78,22 +78,11 @@ export function TabBar({
     return () => observer.disconnect();
   }, [activeId, documents.length, renamingId]);
 
-  const names = documents.map(doc => getDisplayName(doc.path));
-  const duplicates = new Set<string>();
-  const seen = new Set<string>();
-  for (const name of names) {
-    if (seen.has(name)) duplicates.add(name);
-    seen.add(name);
-  }
-
   return (
     <div className="tab-bar">
       <div className="tabs" role="tablist" aria-label="Open documents" ref={list}>
-        {documents.map(({ id, path, dirty }, index) => {
+        {documents.map(({ id, path, dirty, label, folder }, index) => {
           const active = id === activeId;
-          const name = names[index];
-          const folder = path && duplicates.has(name) ? path.split(/[\\/]/).slice(-2)[0] : '';
-          const label = !path && duplicates.has(name) ? `${name} ${id}` : name;
           const title = path ?? label;
           return (
             <div

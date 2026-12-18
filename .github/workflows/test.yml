@@ -26,5 +26,8 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Run linter
+      - name: Test CLI installer
+        run: npm run test:cli
+
+      - name: Type-check
         run: npm run lint

@@ -1,29 +1,37 @@
-/* Editor container - full height */
+/* Keep the scrollbar at the window edge and leave room for block handles. */
 .editor-container {
-  box-sizing: border-box;
   flex: 1;
   overflow: auto;
-  padding: 0.5rem 1rem 1rem;
   min-height: 0;
+  scrollbar-gutter: stable both-edges;
 }
 
-/* Width modes */
-.width-narrow .editor-container {
-  width: calc(800px + 3rem); /* An 800px column plus padding */
-  max-width: 100%;
-  margin: 0 auto;
-  padding: 1rem 1.5rem 2rem;
+.editor-wrapper .milkdown .ProseMirror {
+  box-sizing: content-box;
+  max-width: var(--line-width, none);
+  margin-inline: auto;
+  padding: clamp(24px, 6vh, 64px) clamp(44px, 8vw, 100px) 30vh;
+  min-height: 60vh;
+  overflow-wrap: anywhere;
 }
 
-.width-wide .editor-container {
-  /* Crepe's own side padding already leaves room for the block drag handle. */
-  padding: 0.75rem 0 1.5rem;
+.width-narrow {
+  --line-width: 42rem;
+}
+
+.editor-wrapper .milkdown .ProseMirror > :first-child,
+.editor-wrapper .milkdown .ProseMirror > .prosemirror-virtual-cursor:first-child + * {
+  margin-top: 0;
+}
+
+.editor-wrapper .milkdown .crepe-placeholder::before {
+  color: var(--muted);
 }
 
 /* Prose font modes. Body text is --editor-font-size, set on .editor-wrapper below. */
 .font-serif {
   --font-prose: var(--font-serif);
-  --prose-line-height: 1.75;
+  --prose-line-height: 1.62;
   --editor-base-size: 16.8px;
 }
 
@@ -135,18 +143,20 @@
 
 .editor-wrapper .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
   font-size: calc(var(--heading-size) * var(--editor-scale));
-  line-height: calc(var(--heading-line) * var(--editor-scale));
+  line-height: 1.2;
+  text-wrap: pretty;
 }
 
-.editor-wrapper .milkdown .ProseMirror h1 { --heading-size: 42px; --heading-line: 50px; }
-.editor-wrapper .milkdown .ProseMirror h2 { --heading-size: 36px; --heading-line: 44px; }
-.editor-wrapper .milkdown .ProseMirror h3 { --heading-size: 32px; --heading-line: 40px; }
-.editor-wrapper .milkdown .ProseMirror h4 { --heading-size: 28px; --heading-line: 36px; }
-.editor-wrapper .milkdown .ProseMirror h5 { --heading-size: 24px; --heading-line: 32px; }
-.editor-wrapper .milkdown .ProseMirror h6 { --heading-size: 18px; --heading-line: 28px; }
+.editor-wrapper .milkdown .ProseMirror h1 { --heading-size: clamp(30px, 5vw, 38px); }
+.editor-wrapper .milkdown .ProseMirror h2 { --heading-size: 30px; }
+.editor-wrapper .milkdown .ProseMirror h3 { --heading-size: 26px; }
+.editor-wrapper .milkdown .ProseMirror h4 { --heading-size: 23px; }
+.editor-wrapper .milkdown .ProseMirror h5 { --heading-size: 20px; }
+.editor-wrapper .milkdown .ProseMirror h6 { --heading-size: 18px; }
 
 .editor-wrapper .milkdown .ProseMirror a {
-  text-decoration-color: var(--accent);
+  color: var(--accent);
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.15em;
 }
 
@@ -201,6 +211,28 @@
 .editor-wrapper .milkdown .ProseMirror code {
   padding: 0.2em 0.4em;
   background-color: var(--inline-code-bg);
+}
+
+.editor-wrapper .milkdown .milkdown-code-block {
+  padding: 6px 12px 14px;
+  margin-block: 12px;
+  --crepe-color-surface: color-mix(in srgb, var(--color-text) 4%, var(--color-bg));
+}
+
+.editor-wrapper .milkdown .milkdown-code-block:has(.codemirror-host.hidden) {
+  --crepe-color-surface: var(--color-bg);
+  padding: 0;
+}
+
+.editor-wrapper .milkdown .milkdown-code-block:focus-within .tools button,
+.editor-wrapper .milkdown .milkdown-code-block:not(:has(.codemirror-host.hidden)) .language-button {
+  opacity: 1;
+}
+
+.editor-wrapper .milkdown .milkdown-code-block :is(.mermaid-diagram, .mermaid-error):focus-visible,
+.editor-wrapper .milkdown .milkdown-code-block .tools button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* CodeMirror's base theme assumes a light background; follow the app theme instead. */

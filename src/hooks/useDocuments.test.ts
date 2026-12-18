@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { isDocumentDirty, useDocuments } from './useDocuments';
-import type { EditorHandle } from '../components/Editor';
+import { useDocuments } from './useDocuments';
+import { createDocuments, isDocumentDirty } from '../documents';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { exists, readTextFile, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs';
 
@@ -20,7 +20,8 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 
 type Hook = ReturnType<typeof useDocuments>;
 
-const active = (hook: Hook) => hook.documents.find((doc) => doc.id === hook.activeId)!;
+const active = (hook: Hook) => hook.getDocument(hook.activeId)!;
+const editor = (hook: Hook, id: number) => hook.documents.find(tab => tab.id === id)!.editor;
 
 describe('useDocuments', () => {
   beforeEach(() => {
@@ -38,7 +39,7 @@ describe('useDocuments', () => {
   }
 
   async function openAt(result: { current: Hook }, path: string) {
-    await act(() => result.current.openPath(path));
+    await act(() => result.current.openFiles([path]));
     return result.current.activeId;
   }
 
@@ -90,7 +91,7 @@ describe('useDocuments', () => {
     const aId = await openAt(result, '/tmp/a.md');
     const bId = await openAt(result, '/tmp/b.md');
 
-    act(() => result.current.setMarkdown(aId, 'edited a'));
+    act(() => editor(result.current, aId).onChange('edited a'));
     expect(isDocumentDirty(result.current.getDocument(aId)!)).toBe(true);
     expect(isDocumentDirty(result.current.getDocument(bId)!)).toBe(false);
 
@@ -102,7 +103,7 @@ describe('useDocuments', () => {
   it('saves untitled documents through the dialog and reports cancellation', async () => {
     const { result } = setup();
     const id = result.current.activeId;
-    act(() => result.current.setMarkdown(id, 'draft'));
+    act(() => editor(result.current, id).onChange('draft'));
 
     await act(async () => {
       expect(await result.current.saveDocument(id)).toBe(false);
@@ -123,7 +124,7 @@ describe('useDocuments', () => {
     vi.mocked(writeTextFile).mockRejectedValue(new Error('disk full'));
     const { result } = setup();
     const id = await openAt(result, '/tmp/a.md');
-    act(() => result.current.setMarkdown(id, 'draft'));
+    act(() => editor(result.current, id).onChange('draft'));
 
     await act(async () => {
       await expect(result.current.saveDocument(id)).rejects.toThrow('disk full');
@@ -135,8 +136,8 @@ describe('useDocuments', () => {
     const { result } = setup();
     const id = await openAt(result, '/tmp/a.md');
     act(() => {
-      result.current.editorRef(id)({ getMarkdown: () => 'typed just now' } as EditorHandle);
-      result.current.setMarkdown(id, 'typed a moment ago');
+      editor(result.current, id).ref.current = { getMarkdown: () => 'typed just now' };
+      editor(result.current, id).onChange('typed a moment ago');
     });
 
     act(() => {
@@ -155,7 +156,7 @@ describe('useDocuments', () => {
     const { result } = setup();
     const id = await openAt(result, '/tmp/list.md');
 
-    act(() => result.current.handleEditorReady(id, '- item\n'));
+    act(() => editor(result.current, id).onReady('- item\n'));
 
     expect(result.current.getDocument(id)).toMatchObject({ markdown: '- item\n', savedMarkdown: '- item\n' });
   });
@@ -166,10 +167,20 @@ describe('useDocuments', () => {
     const id = await openAt(result, '/tmp/post.md');
     expect(active(result.current).markdown).toBe('# Body\n');
 
-    act(() => result.current.setMarkdown(id, '# Edited\n'));
+    act(() => editor(result.current, id).onChange('# Edited\n'));
     await act(() => result.current.saveDocument(id));
 
     expect(writeTextFile).toHaveBeenCalledWith('/tmp/post.md', '---\ntitle: Post\n---\n# Edited\n');
+  });
+
+  it('starts new text on a fresh line after a front matter delimiter at EOF', async () => {
+    const files = createDocuments();
+    vi.mocked(readTextFile).mockResolvedValue('+++\r\na = 1\r\n+++');
+    await files.openFiles(['/post']);
+    const { id, editor } = files.getSnapshot().documents[0];
+    editor.onChange('Body');
+    await files.saveDocument(id);
+    expect(writeTextFile).toHaveBeenCalledWith('/post', '+++\r\na = 1\r\n+++\r\nBody');
   });
 
   it('cycles and selects tabs', async () => {
@@ -201,6 +212,73 @@ describe('useDocuments', () => {
     act(() => result.current.closeDocument(aId));
     expect(result.current.documents).toHaveLength(1);
     expect(active(result.current)).toMatchObject({ path: null, markdown: '' });
+  });
+
+  it('publishes dirty transitions without refreshing the tab strip for every edit', () => {
+    const files = createDocuments();
+    const { id, editor } = files.getSnapshot().documents[0];
+    editor.onChange('one');
+    const dirty = files.getSnapshot();
+    expect(dirty.documents[0].dirty).toBe(true);
+    editor.onChange('two');
+    expect(files.getSnapshot()).toBe(dirty);
+    expect(files.getDocument(id)?.markdown).toBe('two');
+    editor.onChange('');
+    expect(files.getSnapshot().documents[0].dirty).toBe(false);
+  });
+
+  it('opens a batch in one update and deduplicates simultaneous requests', async () => {
+    const files = createDocuments();
+    const notify = vi.fn();
+    files.subscribe(notify);
+    const first = files.openFiles(['/a', '/a', '/b']);
+    const second = files.openFiles(['/a']);
+    await Promise.all([first, second]);
+    expect(files.getDocuments().map(doc => doc.path)).toEqual(['/a', '/b']);
+    expect(readTextFile).toHaveBeenCalledTimes(2);
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(files.getDocument(files.getActiveId())?.path).toBe('/a');
+  });
+
+  it('keeps readable files from a partial failure and accepts the next request', async () => {
+    const files = createDocuments();
+    vi.mocked(readTextFile).mockRejectedValueOnce(new Error('access denied'));
+    await expect(files.openFiles(['/bad', '/good'])).rejects.toThrow('bad — access denied');
+    await files.openFiles(['/next']);
+    expect(files.getDocuments().map(doc => doc.path)).toEqual(['/good', '/next']);
+  });
+
+  it('serializes saves and keeps edits made during the first write dirty', async () => {
+    const files = createDocuments();
+    await files.openFiles(['/a']);
+    const { id, editor } = files.getSnapshot().documents[0];
+    let finish!: () => void;
+    vi.mocked(writeTextFile).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    editor.onChange('first');
+    const first = files.saveDocument(id);
+    await vi.waitFor(() => expect(writeTextFile).toHaveBeenCalledWith('/a', 'first'));
+    editor.onChange('second');
+    const second = files.saveDocument(id);
+    await Promise.resolve();
+    expect(writeTextFile).toHaveBeenCalledTimes(1);
+    finish();
+    await first;
+    expect(files.hasUnsavedChanges(id)).toBe(true);
+    await second;
+    expect(writeTextFile).toHaveBeenLastCalledWith('/a', 'second');
+    expect(files.hasUnsavedChanges(id)).toBe(false);
+  });
+
+  it('protects the destination of another open tab even before its file exists', async () => {
+    const files = createDocuments();
+    vi.mocked(exists).mockResolvedValue(false);
+    await files.openFiles(['/a', '/b']);
+    vi.mocked(save).mockResolvedValue('/a');
+    const id = files.getActiveId();
+    await expect(files.saveDocument(id, true)).rejects.toThrow('already open');
+    await expect(files.renameDocument(id, '/a')).rejects.toThrow('already open');
+    expect(writeTextFile).not.toHaveBeenCalled();
+    expect(rename).not.toHaveBeenCalled();
   });
 
   // Fake inodes: paths differing only in case are the same file unless `caseSensitive`.

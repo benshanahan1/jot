@@ -14,6 +14,11 @@ const diagramControls = ViewPlugin.define((view) => {
 
   function editDiagram(event: Event) {
     if (!(event.target instanceof Element) || !event.target.matches('.mermaid-diagram, .mermaid-error')) return;
+    if (event instanceof KeyboardEvent) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+    }
     if (sourceHidden()) toggle();
     // Wait until Vue has made the CodeMirror host visible before measuring and focusing it.
     void nextTick(() => {
@@ -30,11 +35,13 @@ const diagramControls = ViewPlugin.define((view) => {
   }
 
   block?.addEventListener('click', editDiagram);
+  block?.addEventListener('keydown', editDiagram);
   // Wait for click so collapsing the source doesn't move the target before mouseup.
   document.addEventListener('click', hideOnOutsideClick, true);
   return {
     destroy() {
       block?.removeEventListener('click', editDiagram);
+      block?.removeEventListener('keydown', editDiagram);
       document.removeEventListener('click', hideOnOutsideClick, true);
     },
   };
@@ -88,7 +95,11 @@ export const renderMermaidPreview: CodeBlockConfig['renderPreview'] = (language,
   let cancelled = false;
   const timer = window.setTimeout(async () => {
     const preview = await renderDiagram(source);
-    if (!cancelled) applyPreview(preview);
+    if (cancelled) return;
+    preview.tabIndex = 0;
+    preview.setAttribute('role', 'button');
+    preview.setAttribute('aria-label', `Edit Mermaid source. ${preview instanceof HTMLImageElement ? preview.alt : preview.textContent}`);
+    applyPreview(preview);
   }, 200);
 
   onWatcherCleanup(() => {

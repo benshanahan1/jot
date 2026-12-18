@@ -8,6 +8,7 @@
 #   --name NAME      command name (default: jot)
 #   --bin-dir DIR    where to put the command (default: $JOT_BIN_DIR or ~/.local/bin)
 set -euo pipefail
+set -f # PATH entries can contain glob characters.
 
 NAME="jot"
 BIN_DIR="${JOT_BIN_DIR:-$HOME/.local/bin}"
@@ -39,7 +40,13 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
+if [[ ! "$NAME" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]*$ ]]; then
+  echo "Invalid command name '$NAME'. Use letters, numbers, underscores, dots or hyphens." >&2
+  exit 1
+fi
+[[ "$BIN_DIR" == /* ]] || BIN_DIR="$PWD/$BIN_DIR"
 TARGET="$BIN_DIR/$NAME"
+COMPLETION_CMD="(( \$+functions[compdef] )) && compdef _files $NAME"
 
 # Prints the jot.app bundle (or a locally built binary) to launch.
 detect_app() {
@@ -78,7 +85,7 @@ is_jot_wrapper() {
   local file="$1"
   [[ -f "$file" && ! -L "$file" ]] || return 1
   [[ "$(wc -c < "$file")" -lt 4096 ]] || return 1
-  grep -Fq "$WRAPPER_MARKER" "$file" && return 0
+  grep -Fxq "$WRAPPER_MARKER" "$file" && return 0
   grep -Eq '^exec "[^"]*(/[jJ]ot\.app/Contents/MacOS/[jJ]ot|/src-tauri/target/release/jot)" "\$@"$' "$file"
 }
 
@@ -86,7 +93,7 @@ is_jot_wrapper() {
 find_wrappers() {
   local dir seen=":"
   local IFS=':'
-  for dir in $PATH $BIN_DIR; do
+  for dir in $PATH "$BIN_DIR"; do
     [[ -n "$dir" && "$seen" != *":$dir:"* ]] || continue
     seen="$seen$dir:"
     if is_jot_wrapper "$dir/$NAME"; then
@@ -99,6 +106,7 @@ remove_wrappers() {
   local wrapper
   while IFS= read -r wrapper; do
     [[ -n "$wrapper" ]] || continue
+    if [[ "$ACTION" == install && "$wrapper" -ef "$TARGET" ]]; then continue; fi
     rm -f "$wrapper"
     echo "Removed $wrapper"
   done < <(find_wrappers)
@@ -107,65 +115,60 @@ remove_wrappers() {
 write_wrapper() {
   local app="$1"
   mkdir -p "$BIN_DIR"
-
-  if [[ "$app" == *.app ]]; then
-    cat > "$TARGET" <<EOF
-#!/bin/sh
-$WRAPPER_MARKER
-app="$app"
-if [ ! -d "\$app" ]; then
-  echo "$NAME: \$app not found. Reinstall jot, or remove this command with:" >&2
-  echo "  $REPO_ROOT/scripts/install-cli.sh --uninstall" >&2
+  {
+    echo '#!/bin/bash'
+    echo "$WRAPPER_MARKER"
+    printf 'app=%q\n' "$app"
+    cat <<'EOF'
+if [[ ! -x "$app" ]]; then
+  echo "${0##*/} cannot launch $app. Reinstall jot and run scripts/install-cli.sh again." >&2
   exit 1
 fi
-# \`open\` launches the app from /, so make relative paths absolute.
+
+# Finder launches the app from /. Absolute paths also protect leading dashes.
 all_exist=1
 for arg do
   shift
-  case \$arg in /*|-*) ;; *) arg=\$PWD/\$arg ;; esac
-  [ -e "\$arg" ] || all_exist=0
-  set -- "\$@" "\$arg"
+  [[ "$arg" == /* ]] || arg=$PWD/$arg
+  [[ -e "$arg" ]] || all_exist=0
+  set -- "$@" "$arg"
 done
-if [ "\$all_exist" = 1 ]; then
-  # Hands existing files straight to the running app (or launches it).
-  exec open -a "\$app" "\$@"
-fi
-# New files can't go through Finder, so start a new process; it passes them to any running
-# instance and exits.
-exec open -n -a "\$app" --args "\$@"
-EOF
-  else
-    cat > "$TARGET" <<EOF
-#!/bin/sh
-$WRAPPER_MARKER
-bin="$app"
-if [ ! -x "\$bin" ]; then
-  echo "$NAME: \$bin not found. Rebuild jot, or remove this command with:" >&2
-  echo "  $REPO_ROOT/scripts/install-cli.sh --uninstall" >&2
-  exit 1
-fi
-"\$bin" "\$@" >/dev/null 2>&1 &
-EOF
-  fi
 
+if [[ "$app" != *.app ]]; then
+  "$app" "$@" >/dev/null 2>&1 &
+elif [[ "$all_exist" == 1 ]]; then
+  exec open -a "$app" "$@"
+else
+  # Finder rejects missing files. A fresh process forwards them to the running instance.
+  exec open -n -a "$app" --args "$@"
+fi
+EOF
+  } > "$TARGET"
   chmod +x "$TARGET"
 }
 
 remove_completion() {
   [[ -f "$ZSHRC" ]] || return 0
+  grep -Fxq -e "$COMPLETION_CMD" -e "compdef _files $NAME" "$ZSHRC" || return 0
 
   local tmp
   tmp="$(mktemp)"
   awk \
     -v begin="$COMPLETION_BEGIN" \
     -v end="$COMPLETION_END" \
+    -v cmd="$COMPLETION_CMD" \
     -v legacy="$LEGACY_COMPLETION_COMMENT" \
     -v legacy_cmd="compdef _files $NAME" '
-      $0 == begin { skipping = 1; next }
-      skipping { if ($0 == end) skipping = 0; next }
-      $0 == legacy { after_legacy = 1; next }
-      after_legacy && $0 == legacy_cmd { after_legacy = 0; next }
-      { after_legacy = 0; print }
+      { lines[NR] = $0 }
+      END {
+        # Only remove a complete block for this name. Preserve other aliases
+        # and user content even if a marker is missing.
+        for (i = 1; i <= NR; i++) {
+          if (lines[i] == begin && lines[i+1] == cmd && lines[i+2] == end) i += 2
+          else if (lines[i] == legacy && lines[i+1] == legacy_cmd) i++
+          else print lines[i]
+        }
+      }
     ' "$ZSHRC" > "$tmp"
 
   if ! cmp -s "$tmp" "$ZSHRC"; then
@@ -186,7 +189,7 @@ add_completion() {
   fi
   {
     echo "$COMPLETION_BEGIN"
-    echo "(( \$+functions[compdef] )) && compdef _files $NAME"
+    echo "$COMPLETION_CMD"
     echo "$COMPLETION_END"
   } >> "$ZSHRC"
   echo "Added zsh completion to $ZSHRC"
@@ -222,14 +225,13 @@ install() {
     exit 1
   fi
 
-  # Clear out wrappers from earlier installs, which may live in other directories.
-  remove_wrappers
-  if [[ -e "$TARGET" || -L "$TARGET" ]]; then
+  if [[ -e "$TARGET" || -L "$TARGET" ]] && ! is_jot_wrapper "$TARGET"; then
     echo "$TARGET already exists and wasn't installed by this script; leaving it alone." >&2
     echo "Remove it, or pick another location with --bin-dir." >&2
     exit 1
   fi
   write_wrapper "$app"
+  remove_wrappers
   add_completion
 
   echo

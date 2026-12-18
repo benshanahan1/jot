@@ -3,9 +3,9 @@
   "productName": "jot",
   "identifier": "com.ben.jot",
   "build": {
-    "beforeDevCommand": "npx bun run dev",
+    "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npx bun run build",
+    "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
   "app": {

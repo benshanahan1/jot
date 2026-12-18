@@ -9,7 +9,7 @@ type ThemeMode = (typeof THEME_MODES)[number];
 type WidthMode = (typeof WIDTH_MODES)[number];
 type ResolvedTheme = 'light' | 'dark';
 
-interface Preferences {
+export interface Preferences {
   fontFamily: FontFamily;
   widthMode: WidthMode;
   themeMode: ThemeMode;
@@ -56,6 +56,11 @@ function loadPreferences(): Preferences {
 /** View preferences, persisted across launches. */
 export function usePreferences() {
   const [preferences, setPreferences] = useState(loadPreferences);
+  const theme = useResolvedTheme(preferences.themeMode);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   useEffect(() => {
     try {
@@ -96,7 +101,7 @@ function getSystemTheme(): ResolvedTheme {
   return window.matchMedia(DARK_SCHEME_QUERY).matches ? 'dark' : 'light';
 }
 
-export function useResolvedTheme(themeMode: ThemeMode): ResolvedTheme {
+function useResolvedTheme(themeMode: ThemeMode): ResolvedTheme {
   const systemTheme = useSyncExternalStore(subscribeToColorScheme, getSystemTheme);
   return themeMode === 'system' ? systemTheme : themeMode;
 }

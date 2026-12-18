@@ -42,7 +42,10 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Run linter
+      - name: Test Rust
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Type-check
         run: npm run lint
 
       - name: Build Tauri app (no release)

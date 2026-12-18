@@ -39,3 +39,18 @@ grep -q 'compdef _files notes$' .zshrc
 "$installer" --name notes --uninstall >/dev/null
 [[ ! -e bin/notes && "$(cat .zshrc)" == '# my config' ]]
 echo 'CLI installer checks passed'
+
+# Use distinct payloads to catch swapped architecture checksums.
+render_cask() {
+  bash "$(dirname "$installer")/homebrew-cask.sh" "$1" "$HOME"
+}
+printf arm > jot_1.2.3_aarch64.dmg
+if render_cask 1.2.3 >/dev/null 2>&1; then exit 1; fi
+printf intel > jot_1.2.3_x64.dmg
+render_cask 1.2.3 > jot.rb
+grep -Fq 'version "1.2.3"' jot.rb
+grep -Fq "arm:   \"$(shasum -a 256 < jot_1.2.3_aarch64.dmg | cut -d ' ' -f 1)\"" jot.rb
+grep -Fq "intel: \"$(shasum -a 256 < jot_1.2.3_x64.dmg | cut -d ' ' -f 1)\"" jot.rb
+grep -Fq 'command_wrapper "jot"' jot.rb
+grep -Fq 'exec open -n -a "$app" --args "$@"' jot.rb
+echo 'Homebrew cask checks passed'

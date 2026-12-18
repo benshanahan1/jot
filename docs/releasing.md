@@ -1,6 +1,6 @@
 # Publishing jot
 
-A version tag on the merged main commit starts the [Release workflow](../.github/workflows/release.yml). The workflow builds and publicly uploads the installers. Publish the reviewed release notes separately with the GitHub CLI. For a private test build, use [Test Build](../.github/workflows/test-build.yml).
+A version tag on the merged main commit starts the [Release workflow](../.github/workflows/release.yml). The workflow builds and publicly uploads the installers, then updates the [Homebrew tap](https://github.com/benshanahan1/homebrew-tap). Publish the reviewed release notes separately with the GitHub CLI. For a private test build, use [Test Build](../.github/workflows/test-build.yml).
 
 ## Prepare the release PR
 
@@ -42,6 +42,21 @@ gh run list --workflow release.yml --branch "$tag" --limit 1
 ```
 
 Use `gh run watch RUN_ID --exit-status` with the run ID from the list. The first successful platform can create the release before other builds finish. Wait for all four builds. If one fails, inspect the logs and rerun the failed jobs for transient errors. Fix code through a PR and choose a fresh version if a public build needs replacing. Never move a published tag.
+
+## Verify or retry Homebrew
+
+The [Homebrew workflow](../.github/workflows/homebrew.yml) runs after all installer jobs pass. It checks that the latest stable release matches the package version, downloads both DMGs, verifies their GitHub SHA-256 digests and renders `Casks/jot.rb` with [the cask generator](../scripts/homebrew-cask.sh). The cask and the standalone installer share [the launcher](../scripts/jot-launcher.sh). Make changes here because the next sync replaces the tap copy.
+
+Check the workflow and [published cask](https://github.com/benshanahan1/homebrew-tap/blob/main/Casks/jot.rb). On a Mac with the tap installed, run `brew update` and `brew info --cask benshanahan1/tap/jot`. Confirm the version and test the app and launcher.
+
+If only the tap failed, correct the failure, then run the following from jot while main still has the latest public version. This leaves all release assets and tags intact. An identical cask produces no new commit.
+
+```bash
+gh workflow run homebrew.yml --ref main
+gh run list --workflow homebrew.yml --limit 1
+```
+
+The jot Actions secret `HOMEBREW_TAP_DEPLOY_KEY` holds a dedicated SSH private key. The corresponding write-enabled deploy key belongs only to `benshanahan1/homebrew-tap`. To rotate, create a fresh pair, register the public key on the tap, replace the secret in jot, verify a sync and revoke the old key. Keep private keys out of Git and logs.
 
 ## Publish or correct release notes
 

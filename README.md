@@ -39,6 +39,19 @@ jot saves plain Markdown. The editor may normalize formatting such as list marke
 
 ## Install
 
+### Homebrew on macOS
+
+Install the app and the `jot` command together from the [personal tap](https://github.com/benshanahan1/homebrew-tap). Use a current version of Homebrew. Quit jot and move any manually installed copy out of Applications first. The app is currently unnotarized, so macOS may block the first launch.
+
+```bash
+brew install --cask benshanahan1/tap/jot
+jot notes.md
+```
+
+For later releases, run `brew update` and `brew upgrade --cask benshanahan1/tap/jot`. Use `brew uninstall --cask benshanahan1/tap/jot` to remove the app and launcher. Check `type -a jot` if a previous wrapper or the system command takes precedence over Homebrew.
+
+### Direct downloads
+
 [Download the latest release](https://github.com/benshanahan1/jot/releases/latest) for your system.
 
 - **macOS** — Open the disk image (`.dmg`) for your processor and drag jot into Applications. The builds are currently unnotarized.
@@ -49,7 +62,7 @@ On macOS, select a Markdown file in Finder, press `Cmd+I`, choose jot under **Op
 
 ### The macOS command
 
-After installing the app, run this from a checkout of the repository. The script installs a wrapper in `~/.local/bin` and adds filename completion to your zsh configuration. It warns if another command, such as macOS’s `/usr/bin/jot`, comes first on your PATH.
+Homebrew already includes the launcher. For a manual install, run this from a checkout of the repository. The script installs a wrapper in `~/.local/bin` and adds filename completion to your zsh configuration. It warns if another command, such as macOS’s `/usr/bin/jot`, comes first on your PATH.
 
 ```bash
 ./scripts/install-cli.sh

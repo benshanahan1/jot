@@ -30,6 +30,7 @@ jot does one thing: it opens a markdown file, lets you write, and saves it. No p
 **Edit markdown as it will look**
 - Headings, lists, task lists, quotes, links, and tables render as you type.
 - Code blocks are syntax highlighted, with a language picker.
+- Choose `mermaid` in the language picker or start a fenced block with ```` ```mermaid ````. Click a diagram to edit its source with a live preview. Click outside the block or choose **Hide** to show just the diagram again.
 - Type `/` for a menu of blocks to insert.
 - Files are saved as plain markdown. YAML or TOML front matter is kept exactly as it was.
 

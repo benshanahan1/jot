@@ -212,6 +212,23 @@
   background: var(--selection) !important;
 }
 
+.milkdown .milkdown-code-block :is(.mermaid-diagram, .mermaid-error) {
+  cursor: pointer;
+}
+
+.milkdown .milkdown-code-block .mermaid-diagram {
+  width: calc(var(--diagram-width) * var(--editor-scale));
+  /* Let the preview scroll before wide diagrams become unreadable. */
+  min-width: calc(var(--diagram-width) * var(--editor-scale) * 0.75);
+}
+
+.milkdown .milkdown-code-block .mermaid-error {
+  color: var(--code-invalid);
+  font: 0.85em/1.5 var(--font-code);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 /* Theme code-block active line and language/code-assist controls consistently. */
 .milkdown .milkdown-code-block .cm-activeLine {
   background: color-mix(in srgb, var(--crepe-color-selected), transparent 35%) !important;

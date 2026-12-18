@@ -43,6 +43,12 @@ gh run list --workflow release.yml --branch "$tag" --limit 1
 
 Use `gh run watch RUN_ID --exit-status` with the run ID from the list. The first successful platform can create the release before other builds finish. Wait for all four builds. If one fails, inspect the logs and rerun the failed jobs for transient errors. Fix code through a PR and choose a fresh version if a public build needs replacing. Never move a published tag.
 
+### macOS signing
+
+Tauri uses `bundle.macOS.signingIdentity` set to `-` to ad hoc sign the complete app bundle. The release and test workflows mount each disk image read-only and check the app signature, bundle ID and version before upload. A linker signature on the executable alone leaves the bundle incomplete and macOS can report it as damaged.
+
+For a local check, run `npm run tauri -- build --ci --bundles dmg` and `bash scripts/check-macos-dmg.sh src-tauri/target/release/bundle/dmg/jot_VERSION_ARCH.dmg` with the actual filename. Ad hoc signing verifies integrity. Gatekeeper can still require explicit approval for downloads until a Developer ID and Apple notarization are configured. See [Tauri’s macOS signing guide](https://v2.tauri.app/distribute/sign/macos/).
+
 ## Verify or retry Homebrew
 
 The [Homebrew workflow](../.github/workflows/homebrew.yml) runs after all installer jobs pass. It checks that the latest stable release matches the package version, downloads both DMGs, verifies their GitHub SHA-256 digests and renders `Casks/jot.rb` with [the cask generator](../scripts/homebrew-cask.sh). The cask and the standalone installer share [the launcher](../scripts/jot-launcher.sh). Make changes here because the next sync replaces the tap copy.

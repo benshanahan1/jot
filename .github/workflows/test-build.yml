@@ -51,6 +51,10 @@ jobs:
       - name: Build Tauri app (no release)
         run: npm run tauri build -- ${{ inputs.platform == 'macos-latest' && '--target aarch64-apple-darwin' || '' }}
 
+      - name: Verify the app inside the Mac disk image
+        if: runner.os == 'macOS'
+        run: bash scripts/check-macos-dmg.sh src-tauri/target/*/release/bundle/dmg/*.dmg
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:

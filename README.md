@@ -12,7 +12,7 @@
 [![Release](https://img.shields.io/github/v/release/benshanahan1/jot)](https://github.com/benshanahan1/jot/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/benshanahan1/jot/test.yml?branch=main)](https://github.com/benshanahan1/jot/actions)
 
-[Download](https://github.com/benshanahan1/jot/releases/latest) | [Report a bug](https://github.com/benshanahan1/jot/issues) | [Request a feature](https://github.com/benshanahan1/jot/issues)
+[Install with Homebrew](#homebrew-on-macos) | [Download](https://github.com/benshanahan1/jot/releases/latest) | [Report a bug](https://github.com/benshanahan1/jot/issues) | [Request a feature](https://github.com/benshanahan1/jot/issues)
 
 </div>
 
@@ -20,35 +20,26 @@
 
 Open a Markdown file, write in place, and save it back to disk. jot works offline on macOS, Windows and Linux.
 
-## Writing in jot
-
-- **Open one or many files.** Use the folder button, your file manager or the terminal. The same path opens in its existing tab. Matching filenames show their parent folders. The plus button starts a new draft.
-- **Write formatted text.** Type Markdown for headings, quotes, links, lists, tasks and tables. Type `/` to insert a block. Fenced code blocks have a language picker and syntax highlighting.
-- **Edit a diagram in place.** Pick `mermaid` as the code language or open a file containing the example below. Click the diagram to edit its source alongside the preview. Keyboard users can focus the preview and press Enter or Space. Click outside the block or choose **Hide** to return to the diagram.
-- **Keep track of changes.** A dot on the tab and an asterisk in the window title indicate unsaved changes. jot prompts before closing a modified tab or quitting. Double-click a tab to rename a file without changing its extension.
-- **Choose your view.** The View menu offers light, dark and system themes, two page widths, zoom and three writing fonts. The serif (EB Garamond), mono (Inconsolata) and code (JetBrains Mono) fonts ship with the app.
-
-````markdown
-```mermaid
-flowchart LR
-    Draft --> Review --> Publish
-```
-````
-
-jot saves plain Markdown. The editor may normalize formatting such as list markers. YAML and TOML front matter stay out of the editor and are preserved on save.
-
 ## Install
 
 ### Homebrew on macOS
 
-Install the app and the `jot` command together from the [personal tap](https://github.com/benshanahan1/homebrew-tap). Use a current version of Homebrew. Quit jot and move any manually installed copy out of Applications first. The app is currently unnotarized, so macOS may block the first launch.
+Install jot and its command-line launcher from the [Homebrew tap](https://github.com/benshanahan1/homebrew-tap). If you installed jot manually, quit it and move the old copy out of Applications first.
 
 ```bash
 brew install --cask benshanahan1/tap/jot
-jot notes.md
 ```
 
-For later releases, run `brew update` and `brew upgrade --cask benshanahan1/tap/jot`. Use `brew uninstall --cask benshanahan1/tap/jot` to remove the app and launcher. Check `type -a jot` if a previous wrapper or the system command takes precedence over Homebrew.
+Open jot from Applications or run `jot notes.md` to open or create a file. macOS may block the first launch because the app is unnotarized.
+
+To upgrade, quit jot and run
+
+```bash
+brew update
+brew upgrade --cask benshanahan1/tap/jot
+```
+
+Use `brew uninstall --cask benshanahan1/tap/jot` to remove the app and launcher. If `jot` runs a different command, check `type -a jot` to see which executable comes first on your PATH.
 
 ### Direct downloads
 
@@ -72,6 +63,23 @@ jot *.md              # Open several files in tabs
 ```
 
 To keep the system command first, choose a different name with `--name jotmd`. Use `--bin-dir DIR` for a different install directory. To remove the wrapper and completion, run `./scripts/install-cli.sh --uninstall` with the same options. The app stays installed.
+
+## Writing in jot
+
+- **Open one or many files.** Use the folder button, your file manager or the terminal. The same path opens in its existing tab. Matching filenames show their parent folders. The plus button starts a new draft.
+- **Write formatted text.** Type Markdown for headings, quotes, links, lists, tasks and tables. Type `/` to insert a block. Fenced code blocks have a language picker and syntax highlighting.
+- **Edit a diagram in place.** Pick `mermaid` as the code language or open a file containing the example below. Click the diagram to edit its source alongside the preview. Keyboard users can focus the preview and press Enter or Space. Click outside the block or choose **Hide** to return to the diagram.
+- **Keep track of changes.** A dot on the tab and an asterisk in the window title indicate unsaved changes. jot prompts before closing a modified tab or quitting. Double-click a tab to rename a file without changing its extension.
+- **Choose your view.** The View menu offers light, dark and system themes, two page widths, zoom and three writing fonts. The serif (EB Garamond), mono (Inconsolata) and code (JetBrains Mono) fonts ship with the app.
+
+````markdown
+```mermaid
+flowchart LR
+    Draft --> Review --> Publish
+```
+````
+
+jot saves plain Markdown. The editor may normalize formatting such as list markers. YAML and TOML front matter stay out of the editor and are preserved on save.
 
 ## Keyboard shortcuts
 

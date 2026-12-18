@@ -1,3 +1,4 @@
+import { EditorView } from '@codemirror/view';
 import { createRef } from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -5,17 +6,43 @@ import { Editor, type EditorHandle } from './Editor';
 
 function renderEditor(markdown: string) {
   const ref = createRef<EditorHandle>();
+  const onChange = vi.fn();
   const { container } = render(
-    <Editor ref={ref} initialValue={markdown} onChange={vi.fn()} active={false} textScale={1} />,
+    <Editor tabId={1} ref={ref} initialValue={markdown} onChange={onChange} active textScale={1} />,
   );
-  return { container, ref };
+  return { container, ref, onChange };
 }
 
-describe('Mermaid code blocks', () => {
+describe('Editor', () => {
   beforeAll(() => {
     // jsdom has no layout or canvas. Let CodeMirror and Mermaid use fallback measurements.
     Object.defineProperty(Range.prototype, 'getClientRects', { value: () => [] });
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  });
+
+  it('waits for the first visit and reuses the same editor across tab and zoom changes', async () => {
+    const props = { tabId: 1, initialValue: '# Test', onChange: vi.fn(), textScale: 1 };
+    const { container, rerender } = render(<Editor {...props} active={false} />);
+    expect(container.querySelector('.milkdown')).toBeNull();
+    rerender(<Editor {...props} active />);
+    await waitFor(() => expect(container.querySelector('h1')?.textContent).toBe('Test'));
+    const original = container.querySelector('.ProseMirror');
+    rerender(<Editor {...props} active={false} />);
+    rerender(<Editor {...props} active textScale={2} />);
+    expect(container.querySelector('.ProseMirror')).toBe(original);
+    expect(props.onChange).not.toHaveBeenCalled();
+  });
+
+  it('reads live code edits immediately and coalesces change notifications', async () => {
+    const { container, ref, onChange } = renderEditor('```js\nx\n```');
+    await waitFor(() => expect(ref.current?.getMarkdown()).toContain('x'));
+    const view = EditorView.findFromDOM(container.querySelector<HTMLElement>('.cm-editor')!)!;
+    view.dispatch({ changes: { from: 1, insert: 'y' } });
+    expect(ref.current?.getMarkdown()).toContain('xy');
+    view.dispatch({ changes: { from: 2, insert: 'z' } });
+    expect(ref.current?.getMarkdown()).toContain('xyz');
+    expect(onChange).not.toHaveBeenCalled();
+    await waitFor(() => expect(onChange).toHaveBeenCalledExactlyOnceWith(ref.current?.getMarkdown()));
   });
 
   it('previews diagrams without changing the Markdown or previewing ordinary code', async () => {
@@ -78,7 +105,9 @@ describe('Mermaid code blocks', () => {
     const { container, ref } = renderEditor('```mermaid\n<em>invalid</em>\n```');
     await waitFor(() => expect(container.querySelector('.mermaid-error')).toBeTruthy(), { timeout: 3000 });
     expect(container.querySelector('.mermaid-error em')).toBeNull();
-    fireEvent.click(container.querySelector('.mermaid-error')!);
+    const error = container.querySelector('.mermaid-error')!;
+    expect(error.getAttribute('role')).toBe('button');
+    fireEvent.keyDown(error, { key: 'Enter' });
     await waitFor(() => expect(container.querySelector('.codemirror-host.hidden')).toBeNull());
     expect(container.querySelector('.cm-content')?.textContent).toContain('<em>invalid</em>');
     expect(ref.current?.getMarkdown()).toContain('<em>invalid</em>');

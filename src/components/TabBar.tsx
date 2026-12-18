@@ -1,11 +1,12 @@
-import { useRef, useState } from 'react';
-import { Plus, X } from 'lucide-react';
-import { isDocumentDirty, type MarkdownDocument } from '../hooks/useDocuments';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { FolderOpen, Plus, X } from 'lucide-react';
+import type { Tab } from '../documents';
 import { getDisplayName, getFileStem } from '../utils/path';
 import { withShortcut } from '../utils/shortcuts';
 
 interface TabBarProps {
-  documents: MarkdownDocument[];
+  documents: Tab[];
+  onOpen?: () => void;
   activeId: number;
   renamingId: number | null;
   onActivate: (id: number) => void;
@@ -60,69 +61,114 @@ export function TabBar({
   onActivate,
   onClose,
   onNew,
+  onOpen,
   onStartRename,
   onCancelRename,
   onRename,
 }: TabBarProps) {
+  const list = useRef<HTMLDivElement>(null);
+  const activeTab = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const reveal = () => activeTab.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    reveal();
+    if (!list.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list.current);
+    return () => observer.disconnect();
+  }, [activeId, documents.length, renamingId]);
+
+  const names = documents.map(doc => getDisplayName(doc.path));
+  const duplicates = new Set<string>();
+  const seen = new Set<string>();
+  for (const name of names) {
+    if (seen.has(name)) duplicates.add(name);
+    seen.add(name);
+  }
+
   return (
     <div className="tab-bar">
-      <div className="tabs" role="tablist">
-        {documents.map((doc) => {
-          const isActive = doc.id === activeId;
-          const isDirty = isDocumentDirty(doc);
-
+      <div className="tabs" role="tablist" aria-label="Open documents" ref={list}>
+        {documents.map(({ id, path, dirty }, index) => {
+          const active = id === activeId;
+          const name = names[index];
+          const folder = path && duplicates.has(name) ? path.split(/[\\/]/).slice(-2)[0] : '';
+          const label = !path && duplicates.has(name) ? `${name} ${id}` : name;
+          const title = path ?? label;
           return (
             <div
-              key={doc.id}
-              className={`tab${isActive ? ' active' : ''}${isDirty ? ' dirty' : ''}`}
-              role="tab"
-              aria-selected={isActive}
-              title={doc.path ?? 'Untitled'}
-              onMouseDown={(e) => {
-                // Middle-click closes, like a browser.
-                if (e.button === 1) {
-                  e.preventDefault();
-                  onClose(doc.id);
+              key={id}
+              ref={active ? activeTab : undefined}
+              className={`tab${active ? ' active' : ''}${dirty ? ' dirty' : ''}`}
+              onMouseDown={event => {
+                if (event.button === 1) {
+                  event.preventDefault();
+                  onClose(id);
                 }
               }}
-              onClick={() => onActivate(doc.id)}
-              onDoubleClick={() => onStartRename(doc.id)}
             >
-              {renamingId === doc.id && doc.path ? (
+              {renamingId === id && path ? (
                 <RenameInput
-                  initialValue={getFileStem(doc.path)}
-                  onSubmit={(stem) => onRename(doc.id, stem)}
+                  initialValue={getFileStem(path)}
+                  onSubmit={value => onRename(id, value)}
                   onCancel={onCancelRename}
                 />
               ) : (
-                <span className="tab-label">{getDisplayName(doc.path)}</span>
+                <button
+                  className="tab-select"
+                  role="tab"
+                  id={`tab-${id}`}
+                  aria-selected={active}
+                  aria-controls={`panel-${id}`}
+                  aria-label={dirty ? `${title}, unsaved changes` : title}
+                  tabIndex={active ? 0 : -1}
+                  title={title}
+                  onClick={() => onActivate(id)}
+                  onDoubleClick={() => onStartRename(id)}
+                  onKeyDown={event => {
+                    const last = documents.length - 1;
+                    let next: number;
+                    switch (event.key) {
+                      case 'ArrowRight': next = index === last ? 0 : index + 1; break;
+                      case 'ArrowLeft': next = index === 0 ? last : index - 1; break;
+                      case 'Home': next = 0; break;
+                      case 'End': next = last; break;
+                      case 'Delete': onClose(id); return;
+                      case 'F2': onStartRename(id); return;
+                      default: return;
+                    }
+                    event.preventDefault();
+                    const target = documents[next].id;
+                    list.current?.querySelector<HTMLButtonElement>(`#tab-${target}`)?.focus();
+                    onActivate(target);
+                  }}
+                >
+                  <span className="tab-label">{label}</span>
+                  {folder && <span className="tab-folder">{folder}</span>}
+                </button>
               )}
               <button
-                type="button"
                 className="tab-close"
-                aria-label={isDirty ? 'Close (unsaved changes)' : 'Close'}
-                title={withShortcut('Close Tab', 'Mod+W')}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onClose(doc.id);
-                }}
+                aria-label={`Close ${title}`}
+                title={withShortcut(dirty ? 'Close unsaved tab' : 'Close tab', 'Mod+W')}
+                tabIndex={active ? 0 : -1}
+                onClick={() => onClose(id)}
               >
                 <span className="tab-dirty-mark" aria-hidden />
-                <X className="tab-close-icon" size={12} aria-hidden />
+                <X className="tab-close-icon" size={14} aria-hidden />
               </button>
             </div>
           );
         })}
       </div>
-      <button
-        type="button"
-        className="tab-new"
-        aria-label="New tab"
-        title={withShortcut('New Tab', 'Mod+N')}
-        onClick={onNew}
-      >
-        <Plus size={14} />
+      <button className="tab-new" aria-label="New tab" title={withShortcut('New tab', 'Mod+N')} onClick={onNew}>
+        <Plus size={16} aria-hidden />
       </button>
+      {onOpen && (
+        <button className="tab-open" aria-label="Open files" title={withShortcut('Open files', 'Mod+O')} onClick={onOpen}>
+          <FolderOpen size={16} aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

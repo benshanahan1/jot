@@ -1,22 +1,22 @@
 :root {
-  font-family: var(--font-code);
+  font-family: var(--font-sans);
   font-size: 16px;
   line-height: 24px;
   font-weight: 400;
 
-  --font-sans: Inter, Avenir, Helvetica, Arial, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: 'EB Garamond Variable', Garamond, 'Times New Roman', serif;
   --font-mono: 'Inconsolata Variable', 'Courier New', monospace;
   --font-code: 'JetBrains Mono Variable', 'Courier New', monospace;
 
-  /* Slate palette: Light Grey page, Charcoal ink, ultramarine accent, highlighter selection. */
-  --color-bg: #f0f0f0;
+  /* Neutral paper, ink, and a single accent. */
+  --color-bg: #fafaf9;
   --color-text: #21262e;
-  --chrome-bg: #e4e5e8;
+  --chrome-bg: #eff0f1;
   --rule: #d2d5da;
-  --muted: #828b98;
+  --muted: #606875;
   --hover: rgba(33, 38, 46, 0.07);
-  --accent: #2b3cf5;
+  --accent: #354bdd;
   --selection: rgba(255, 221, 0, 0.5);
 
   color-scheme: light;
@@ -31,8 +31,9 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-bg: #21262e;
-  --color-text: #f0f0f0;
+  --color-bg: #20242b;
+  --color-text: #e9ebef;
+  --muted: #a2abb8;
   --chrome-bg: #1a1e24;
   --rule: #3a4451;
   --hover: rgba(240, 240, 240, 0.07);
@@ -60,113 +61,116 @@ body, html, #root {
   width: 100vw;
 }
 
-/* Tabs */
+.tab-bar, .tabs, .tab, .tab-bar button {
+  display: flex;
+  align-items: center;
+}
 
 .tab-bar {
-  display: flex;
-  align-items: stretch;
-  height: 32px;
-  flex-shrink: 0;
+  flex: none;
+  height: 38px;
   background: var(--chrome-bg);
   border-bottom: 1px solid var(--rule);
-  font-size: 11.5px;
+  font-size: 13px;
+  color: var(--muted);
   user-select: none;
   -webkit-user-select: none;
 }
 
 .tabs {
-  display: flex;
-  min-width: 0;
+  height: 100%;
   overflow-x: auto;
   scrollbar-width: none;
 }
+.tabs::-webkit-scrollbar { display: none; }
 
 .tab {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 240px;
+  flex: none;
+  height: 100%;
+  max-width: clamp(155px, 24vw, 250px);
   padding: 0 6px 0 12px;
   border-right: 1px solid var(--rule);
-  color: var(--muted);
-  cursor: default;
-}
-
-.tab:hover {
-  color: var(--color-text);
 }
 
 .tab.active {
-  color: var(--color-text);
   background: var(--color-bg);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+  font-weight: 550;
 }
 
-.tab-label {
+.tab.active, .tab:hover, .tab-bar button:hover {
+  color: var(--color-text);
+}
+
+.tab-bar button {
+  justify-content: center;
+  padding: 0;
+  border: none;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tab-bar button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tab-select {
+  min-width: 0;
+  height: 100%;
+  gap: 6px;
+  margin-right: 6px;
+}
+
+.tab-label, .tab-folder {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tab-close,
-.tab-new {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
+.tab-folder {
+  max-width: 80px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.tab-close, .tab-new, .tab-open {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0 5px;
+  border-radius: 5px;
 }
 
 .tab-close {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
 }
 
-.tab-new {
-  width: 32px;
-  color: var(--muted);
-}
+.tab-open { margin-left: auto; }
+.tab-bar button:not(.tab-select):hover { background: var(--hover); }
 
-.tab-close:hover,
-.tab-new:hover {
-  color: var(--color-text);
-  background: var(--hover);
-}
-
-/* Unsaved tabs show a square in place of the close button, until it's hovered. */
 .tab-dirty-mark {
   display: none;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
   background: var(--accent);
 }
 
-.tab.dirty .tab-dirty-mark {
-  display: block;
-}
-
-.tab.dirty .tab-close-icon,
-.tab:not(:hover):not(.active) .tab-close-icon,
-.tab.dirty .tab-close:hover .tab-dirty-mark {
-  display: none;
-}
-
-.tab.dirty .tab-close:hover .tab-close-icon {
-  display: block;
-}
+.tab.dirty .tab-close:not(:hover, :focus-visible) .tab-dirty-mark { display: block; }
+.tab.dirty .tab-close:not(:hover, :focus-visible) .tab-close-icon,
+.tab:not(:hover, :focus-within, .active) .tab-close-icon { display: none; }
 
 .tab-rename-input {
   min-width: 0;
   padding: 1px 4px;
   font: inherit;
   border: 1px solid var(--accent);
-  border-radius: 0;
   background-color: var(--color-bg);
   color: var(--color-text);
   outline: none;

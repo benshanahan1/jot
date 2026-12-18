@@ -18,75 +18,47 @@
 
 ---
 
-jot does one thing: it opens a markdown file, lets you write, and saves it. No projects, no sidebars, nothing to set up.
+Open a Markdown file, write in place, and save it back to disk. jot works offline on macOS, Windows and Linux.
 
-## Features
+## Writing in jot
 
-**Open files from anywhere**
-- `jot notes.md` from the terminal. The file doesn't have to exist yet.
-- Set jot as the default app for `.md` files and double-click them in Finder.
-- Every file opens as a tab in the same window, even when jot is already running.
+- **Open one or many files.** Use the folder button, your file manager or the terminal. The same path opens in its existing tab. Matching filenames show their parent folders. The plus button starts a new draft.
+- **Write formatted text.** Type Markdown for headings, quotes, links, lists, tasks and tables. Type `/` to insert a block. Fenced code blocks have a language picker and syntax highlighting.
+- **Edit a diagram in place.** Pick `mermaid` as the code language or open a file containing the example below. Click the diagram to edit its source alongside the preview. Keyboard users can focus the preview and press Enter or Space. Click outside the block or choose **Hide** to return to the diagram.
+- **Keep track of changes.** A dot on the tab and an asterisk in the window title indicate unsaved changes. jot prompts before closing a modified tab or quitting. Double-click a tab to rename a file without changing its extension.
+- **Choose your view.** The View menu offers light, dark and system themes, two page widths, zoom and three writing fonts. The serif (EB Garamond), mono (Inconsolata) and code (JetBrains Mono) fonts ship with the app.
 
-**Edit markdown as it will look**
-- Headings, lists, task lists, quotes, links, and tables render as you type.
-- Code blocks are syntax highlighted, with a language picker.
-- Choose `mermaid` in the language picker or start a fenced block with ```` ```mermaid ````. Click a diagram to edit its source with a live preview. Click outside the block or choose **Hide** to show just the diagram again.
-- Type `/` for a menu of blocks to insert.
-- Files are saved as plain markdown. YAML or TOML front matter is kept exactly as it was.
+````markdown
+```mermaid
+flowchart LR
+    Draft --> Review --> Publish
+```
+````
 
-**Don't lose work**
-- jot asks before closing a tab or quitting with unsaved changes.
-- Rename a file by double-clicking its tab. jot won't overwrite another file to do it.
-- A small square on the tab, and `*` in the title bar, mark unsaved files.
-
-**Keyboard first**
-- Every action has a shortcut, shown next to it in the menus.
-- `Cmd+W` closes the tab, and closes the app when it's the last one.
-
-**Make it yours**
-- Light, dark, or follow the system.
-- Serif ([EB Garamond](https://fonts.google.com/specimen/EB+Garamond)), sans, or mono ([Inconsolata](https://fonts.google.com/specimen/Inconsolata)) for your writing. The serif and mono fonts are bundled, so they look the same on every machine.
-- A comfortable reading width, or the full window.
-- Zoom the text in and out.
-
-Runs on macOS, Windows, and Linux.
+jot saves plain Markdown. The editor may normalize formatting such as list markers. YAML and TOML front matter stay out of the editor and are preserved on save.
 
 ## Install
 
-Download the latest release for your platform:
+[Download the latest release](https://github.com/benshanahan1/jot/releases/latest) for your system.
 
-- **macOS**: the `.dmg`. jot isn't notarized yet, so the first time you open it, right-click the app and choose **Open**.
-- **Windows**: the `.msi` installer.
-- **Linux**: the `.deb` or `.AppImage`.
+- **macOS** — Open the disk image (`.dmg`) for your processor and drag jot into Applications. The builds are currently unnotarized.
+- **Windows** — Run the `.msi` or `.exe` installer.
+- **Linux** — Install the `.deb` or use the AppImage.
 
-[**Get the latest release**](https://github.com/benshanahan1/jot/releases/latest)
+On macOS, select a Markdown file in Finder, press `Cmd+I`, choose jot under **Open with** and click **Change All…** to make it the default.
 
-### The `jot` command
+### The macOS command
 
-macOS already has a `/usr/bin/jot` (it prints sequential numbers), so install a wrapper that takes priority:
+After installing the app, run this from a checkout of the repository. The script installs a wrapper in `~/.local/bin` and adds filename completion to your zsh configuration. It warns if another command, such as macOS’s `/usr/bin/jot`, comes first on your PATH.
 
 ```bash
 ./scripts/install-cli.sh
+# Open a new terminal
+jot notes.md          # Open an existing file or start one at this path
+jot *.md              # Open several files in tabs
 ```
 
-This puts a `jot` command in `~/.local/bin` (change it with `--bin-dir`) that opens files in the installed app. It also replaces any wrapper from an earlier install and teaches zsh to complete file names after `jot`. Make sure `~/.local/bin` comes before `/usr/bin` on your `PATH`; the script warns you if it doesn't.
-
-```bash
-jot notes.md          # open a file, or start a new one
-jot *.md              # open several, each in its own tab
-```
-
-To remove the command and the completion override:
-
-```bash
-./scripts/install-cli.sh --uninstall
-```
-
-To remove the app itself, move `jot.app` to the Trash.
-
-### Make jot the default for Markdown files
-
-On macOS, select any `.md` file in Finder, press `Cmd+I`, choose jot under **Open with**, and click **Change All…**.
+To keep the system command first, choose a different name with `--name jotmd`. Use `--bin-dir DIR` for a different install directory. To remove the wrapper and completion, run `./scripts/install-cli.sh --uninstall` with the same options. The app stays installed.
 
 ## Keyboard shortcuts
 
@@ -101,24 +73,24 @@ On Windows and Linux, use `Ctrl` for `Cmd` and `Alt` for `Option`.
 | Close tab / window | `Cmd+W` / `Cmd+Shift+W` |
 | Next / previous tab | `Cmd+Shift+]` / `Cmd+Shift+[` (or `Ctrl+Tab` / `Ctrl+Shift+Tab`) |
 | Go to tab 1–8 / last tab | `Cmd+1`…`Cmd+8` / `Cmd+9` |
-| Theme: system / light / dark | `Cmd+Option+1` / `2` / `3` |
-| Font: serif / sans / mono | `Cmd+Option+4` / `5` / `6` |
+| Theme — system / light / dark | `Cmd+Option+1` / `2` / `3` |
+| Font — serif / sans / mono | `Cmd+Option+4` / `5` / `6` |
 | Wide layout | `Cmd+\` |
 | Zoom in / out / reset | `Cmd+=` / `Cmd+-` / `Cmd+0` |
 
+When a tab has keyboard focus, use Left and Right to cycle through tabs, Home and End to jump, F2 to rename and Delete to close. Press Escape to cancel a rename.
+
 ## Development
 
-You'll need [Node.js](https://nodejs.org/) 20 or later and [Rust](https://rustup.rs/). [Bun](https://bun.sh/) is optional; the Tauri build runs it through `npx` if it isn't installed.
+Install Node.js 24, stable Rust and the [Tauri prerequisites for your OS](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 git clone https://github.com/benshanahan1/jot.git
 cd jot
-npm install
-
-make dev      # run the app with hot reload
-make test     # unit tests
-make lint     # type-check
-make build    # build the release app into src-tauri/target/release/bundle
+npm ci
+npm run tauri dev
 ```
 
-Built with [Tauri](https://tauri.app/), React, TypeScript, and [Milkdown](https://milkdown.dev/).
+Use `npm run dev` for the browser editor alone. File dialogs, native menus and file operations require Tauri. Run `make check` for the local test suite and `npm run tauri build` for desktop bundles.
+
+See the [development guide](docs/development.md) for commands and manual checks. The [release guide](docs/releasing.md) covers publishing and updating release notes. The [north star](docs/north-star.md) describes the product direction. [AGENTS.md](AGENTS.md) maps the code and its invariants.

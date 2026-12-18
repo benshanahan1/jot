@@ -4,7 +4,8 @@ import App from './App';
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { message } from '@tauri-apps/plugin-dialog';
-import { useDocuments, type MarkdownDocument } from './hooks/useDocuments';
+import { useDocuments } from './hooks/useDocuments';
+import { createDocuments, type MarkdownDocument } from './documents';
 
 type MenuHandler = (event: { payload: string }) => void;
 type CloseHandler = (event: { preventDefault: () => void }) => Promise<void>;
@@ -35,6 +36,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),
+  isTauri: () => true,
 }));
 
 vi.mock('@tauri-apps/api/path', () => ({
@@ -88,11 +90,6 @@ describe('App', () => {
     closeHandler = null;
     pendingFileHandler = null;
 
-    Object.defineProperty(window, '__TAURI_INTERNALS__', {
-      configurable: true,
-      value: {},
-    });
-
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       value: vi.fn().mockImplementation(() => ({
@@ -110,30 +107,27 @@ describe('App', () => {
       savedMarkdown: '# note',
       frontMatter: '',
     };
+    const session = createDocuments();
     fileState = {
-      documents: [doc],
+      ...session,
+      documents: [{ ...session.getSnapshot().documents[0], path: doc.path }],
       activeId: 1,
       getDocument: vi.fn().mockReturnValue(doc),
       getDocuments: vi.fn().mockReturnValue([doc]),
       getActiveId: vi.fn().mockReturnValue(1),
-      editorRef: vi.fn().mockReturnValue(() => {}),
-      setMarkdown: vi.fn(),
       hasUnsavedChanges: vi.fn().mockReturnValue(false),
-      handleEditorReady: vi.fn(),
       activate: vi.fn(),
       activateRelative: vi.fn(),
       activateIndex: vi.fn(),
       newDocument: vi.fn(),
-      openPath: vi.fn(),
       openFiles: vi.fn(),
       saveDocument: vi.fn().mockResolvedValue(true),
-      saveDocumentAs: vi.fn().mockResolvedValue(true),
       renameDocument: vi.fn(),
       closeDocument: vi.fn(),
     };
     vi.mocked(useDocuments).mockImplementation(() => fileState);
 
-    vi.mocked(invoke).mockResolvedValue(null);
+    vi.mocked(invoke).mockResolvedValue([]);
     windowMock.setTitle.mockResolvedValue(undefined);
     windowMock.setTheme.mockResolvedValue(undefined);
     windowMock.onCloseRequested.mockImplementation(async (handler: CloseHandler) => {
@@ -151,7 +145,7 @@ describe('App', () => {
   it('runs save when menu emits file.save', async () => {
     await renderApp();
     await sendMenuAction('file.save');
-    expect(fileState.saveDocument).toHaveBeenCalledWith(1);
+    expect(fileState.saveDocument).toHaveBeenCalledWith(1, false);
   });
 
   it('registers native listeners once, not on every render', async () => {
@@ -200,7 +194,7 @@ describe('App', () => {
     vi.mocked(invoke).mockImplementation(async (cmd) => (cmd === 'take_pending_files' ? ['/tmp/cli.md', '/tmp/b.md'] : undefined));
     await renderApp();
     expect(invoke).toHaveBeenCalledWith('take_pending_files');
-    expect(vi.mocked(fileState.openPath).mock.calls).toEqual([['/tmp/cli.md'], ['/tmp/b.md']]);
+    expect(fileState.openFiles).toHaveBeenCalledWith(['/tmp/cli.md', '/tmp/b.md']);
   });
 
   it('opens files sent while running (second launch or Finder) as tabs', async () => {
@@ -212,7 +206,7 @@ describe('App', () => {
     });
 
     expect(message).not.toHaveBeenCalled();
-    expect(fileState.openPath).toHaveBeenCalledWith('/tmp/finder.md');
+    expect(fileState.openFiles).toHaveBeenCalledWith(['/tmp/finder.md']);
   });
 
   it('checks the current view settings in the native menu', async () => {
@@ -230,7 +224,7 @@ describe('App', () => {
       vi.mocked(fileState.hasUnsavedChanges).mockReturnValue(true);
       // A second tab, so closing a tab doesn't close the window.
       const other: MarkdownDocument = { id: 2, path: null, markdown: '', savedMarkdown: '', frontMatter: '' };
-      vi.mocked(fileState.getDocuments).mockReturnValue([...fileState.documents, other]);
+      vi.mocked(fileState.getDocuments).mockReturnValue([fileState.getDocument(1)!, other]);
     });
 
     it('keeps the tab open when the user cancels', async () => {
@@ -254,16 +248,29 @@ describe('App', () => {
     });
 
     it('saves before closing on Save, and stays open if the save is cancelled', async () => {
+      vi.mocked(fileState.hasUnsavedChanges).mockReturnValueOnce(true).mockReturnValueOnce(false);
       vi.mocked(message).mockResolvedValue('Save');
       await renderApp();
 
       await sendMenuAction('file.close_tab');
-      expect(fileState.saveDocument).toHaveBeenCalledWith(1);
+      expect(fileState.saveDocument).toHaveBeenCalledWith(1, false);
       expect(fileState.closeDocument).toHaveBeenCalledTimes(1);
 
       vi.mocked(fileState.saveDocument).mockResolvedValue(false);
       await sendMenuAction('file.close_tab');
       expect(fileState.closeDocument).toHaveBeenCalledTimes(1);
+    });
+
+    it('only prompts once for repeated close requests and keeps newer edits open', async () => {
+      vi.mocked(message).mockResolvedValue('Save');
+      await renderApp();
+      await act(async () => {
+        menuHandler!({ payload: 'file.close_tab' });
+        menuHandler!({ payload: 'file.close_tab' });
+      });
+      expect(message).toHaveBeenCalledTimes(1);
+      expect(fileState.saveDocument).toHaveBeenCalledTimes(1);
+      expect(fileState.closeDocument).not.toHaveBeenCalled();
     });
 
     it('blocks window close until the user decides', async () => {

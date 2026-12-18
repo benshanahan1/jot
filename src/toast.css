@@ -2,12 +2,18 @@
   position: fixed;
   left: 16px;
   bottom: 16px;
-  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  max-width: min(36rem, 100vw - 32px);
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   padding: 8px 12px;
   border-left: 3px solid var(--accent);
   background: var(--color-text);
   color: var(--color-bg);
-  font-size: 12px;
+  font-size: 14px;
+  line-height: 1.5;
   z-index: 10000;
   animation: toast-in 120ms ease-out;
 }

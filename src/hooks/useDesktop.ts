@@ -3,7 +3,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { homeDir } from '@tauri-apps/api/path';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { abbreviateHome, getDisplayName } from '../utils/path';
+import { abbreviateHome } from '../utils/path';
 import type { Tab } from '../documents';
 import type { Preferences } from './usePreferences';
 
@@ -76,10 +76,10 @@ export function useDesktop({ active, preferences, commands, confirmClose, openFi
     void invoke('sync_view_menu', { checked }).catch(console.error);
   }, [desktop, themeMode, fontFamily, widthMode, viewClicks]);
 
-  const { path, dirty } = active;
+  const { path, dirty, label } = active;
   useEffect(() => {
-    const name = path && home ? abbreviateHome(path, home) : path ?? getDisplayName(null);
+    const name = path && home ? abbreviateHome(path, home) : path ?? label;
     document.title = dirty ? `${name} *` : name;
     if (desktop) void getCurrentWindow().setTitle(document.title).catch(console.error);
-  }, [desktop, path, dirty, home]);
+  }, [desktop, path, dirty, home, label]);
 }

@@ -2,7 +2,7 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { exists, readTextFile, rename, stat, writeTextFile } from '@tauri-apps/plugin-fs';
 import type { EditorHandle } from './components/Editor';
 import { splitFrontMatter } from './utils/frontMatter';
-import { getFileName } from './utils/path';
+import { getDisplayName, getFileName } from './utils/path';
 
 const FILE_FILTERS = [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }];
 
@@ -70,12 +70,19 @@ export function createDocuments() {
   const getActiveId = () => activeId;
 
   function snapshot() {
-    return {
-      activeId,
-      documents: tabs.map(({ doc, editor }) => ({
-        id: doc.id, path: doc.path, dirty: isDocumentDirty(doc), editor,
-      })),
-    };
+    const counts = new Map<string, number>();
+    const documents = tabs.map(({ doc, editor }) => {
+      const label = getDisplayName(doc.path);
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+      return { id: doc.id, path: doc.path, dirty: isDocumentDirty(doc), editor, label, folder: '' };
+    });
+    // Use the same draft names in tabs, window titles and close prompts.
+    for (const tab of documents) {
+      if (counts.get(tab.label) === 1) continue;
+      if (tab.path) tab.folder = tab.path.split(/[\\/]/).slice(-2)[0];
+      else tab.label += ` ${tab.id}`;
+    }
+    return { activeId, documents };
   }
   let current = snapshot();
   function publish() {
